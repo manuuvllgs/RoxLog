@@ -62,6 +62,8 @@ enum PhotoReader {
         La foto puede venir de una pizarra, una captura o una app, con abreviaturas distintas. Escribe el nombre completo: \
         WB o wallball es wall balls; BBJ, burpee broad jump; FC, farmers carry; SBL, sandbag lunges; KBS, kettlebell swings; \
         T2B, toes to bar; C2B, chest to bar; HSPU, handstand push ups; DU, double unders; DL, peso muerto; RFT, rounds for time.
+        Conserva siempre el material en el nombre: DB o mancuerna es "con mancuernas"; KB, "con kettlebell"; BB, "con barra"; \
+        SB, "con saco". "10 DB clean" es "clean con mancuernas" con 10 repeticiones.
         Si hay dos números por categoría, como 30/24 cal o 9/6 kg, usa el primero. "24k" junto a un ejercicio de fuerza son kg.
         No repitas los ejercicios de cada ronda. Convierte los kilómetros a metros y los minutos a segundos.
         Formatos: "for time", chipper o rondas normales son rounds. AMRAP lleva su duración en limitSeconds. \
@@ -130,7 +132,7 @@ struct ReadBlock {
 
 @Generable
 struct ReadStation {
-    @Guide(description: "Nombre del ejercicio tal y como está escrito, sin números")
+    @Guide(description: "Nombre del ejercicio tal y como está escrito y con su material (DB, KB...), sin números")
     var name: String
     @Guide(description: "Distancia en metros")
     var meters: Double?

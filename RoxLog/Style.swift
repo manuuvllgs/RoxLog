@@ -58,7 +58,7 @@ struct ChoiceButtons<Value: Hashable>: View {
                     let isOn = option.value == selection
                     Button { onSelect(option.value) } label: {
                         Text(option.name)
-                            .font(.body.weight(.bold))
+                            .font(.body.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
                             .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background(isOn ? Theme.accent : Theme.surface)

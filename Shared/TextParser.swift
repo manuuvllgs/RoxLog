@@ -320,6 +320,7 @@ enum TextParser {
         var notes: [String] = []
 
         // El ejercicio, antes que los números: "T2B" y "C2B" llevan cifras.
+        s = ExerciseDictionary.spellOutKettlebells(s)
         var exercise: ExerciseDictionary.Exercise?
         if let found = ExerciseDictionary.find(in: s) {
             exercise = found.exercise
@@ -390,13 +391,7 @@ enum TextParser {
         }
         // El material se escribe siempre igual.
         var detail = s == mark ? "" : extra
-        if exercise != nil {
-            for (pattern, text) in [(#"\b(?:con |with |w/\s*)?(?:db|dbs|dumbbells?|mancuernas?)\b"#, "con mancuernas"),
-                                    (#"\b(?:con |with |w/\s*)?(?:kb|kbs|kettlebells?|pesas? rusas?)\b"#, "con kettlebell"),
-                                    (#"\b(?:con |with |w/\s*)?(?:bb|barbells?|barra)\b"#, "con barra")] {
-                detail = detail.replacingOccurrences(of: pattern, with: text, options: .regularExpression)
-            }
-        }
+        if exercise != nil { detail = ExerciseDictionary.unifyEquipment(detail) }
 
         let hasTarget = station.distanceMeters != nil || station.reps != nil || station.calories != nil
             || station.targetSeconds != nil || isMax

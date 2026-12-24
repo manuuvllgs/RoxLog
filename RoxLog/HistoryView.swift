@@ -87,7 +87,8 @@ struct SessionDetailView: View {
 
                 ForEach($session.steps) { $step in
                     NavigationLink {
-                        StationEditor(station: $step.station, showsRest: false)
+                        StationEditor(station: $step.station, showsRest: false,
+                                      applyWeight: session.hasOtherWeights(than: step) ? { session.copyWeight(of: step) } : nil)
                     } label: {
                         StepRow(step: step)
                     }

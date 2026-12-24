@@ -26,16 +26,6 @@ enum OfficialStation: CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var kind: StationKind {
-        switch self {
-        case .sledPush: .sledPush
-        case .sledPull: .sledPull
-        case .farmersCarry: .farmersCarry
-        case .sandbagLunges: .lunges
-        case .wallBalls: .wallBalls
-        }
-    }
-
     /// Kg oficiales: temporada 2026. Los trineos, con el trineo incluido; en farmers, cada pesa.
     func kilograms(_ division: Division) -> Double {
         // Mujer open, hombre open y mujer pro (son iguales), hombre pro.
@@ -52,62 +42,104 @@ enum OfficialStation: CaseIterable, Identifiable, Sendable {
         case (.men, .pro): weights.2
         }
     }
+}
 
-    func note(_ division: Division) -> String? {
-        self == .farmersCarry ? "2 × \(Format.weight(kilograms(division)))" : nil
+/// De dónde salen los pesos por defecto.
+enum DefaultWeights: Hashable, Sendable {
+    case official(Division)
+    /// Perfil propio: kg por ejercicio, con el nombre que da `ExerciseDictionary.weightKey`.
+    case custom([String: Double])
+
+    func kilograms(for exercise: String) -> Double? {
+        switch self {
+        case .official(let division): OfficialStation.allCases.first { $0.name == exercise }?.kilograms(division)
+        case .custom(let weights): weights[exercise]
+        }
     }
 
-    func text(_ division: Division) -> String { note(division) ?? Format.weight(kilograms(division)) }
+    /// En farmers, el peso es el de cada pesa.
+    func note(for exercise: String) -> String? {
+        guard exercise == OfficialStation.farmersCarry.name, let kg = kilograms(for: exercise) else { return nil }
+        return "2 × \(Format.weight(kg))"
+    }
 }
 
 extension Station {
-    /// Solo si es la prueba tal cual: "Wall balls con chaleco" o unas zancadas sin saco no cuentan.
-    var official: OfficialStation? {
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
-            return kind == .lunges ? nil : OfficialStation.allCases.first { $0.kind == kind }
-        }
+    /// Nombre en el diccionario, solo si es ese ejercicio tal cual: "Wall balls con chaleco" es otro.
+    var exerciseName: String? {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return kind == .other ? nil : kind.displayName }
         let known = ExerciseDictionary.canonical(name)
-        return OfficialStation.allCases.first { $0.kind == kind && $0.name == known.name }
+        return known.kind == kind || kind == .other ? ExerciseDictionary.weightKey(name) : nil
     }
 
-    /// Pone el peso oficial si no hay ninguno escrito.
-    mutating func fillOfficialWeight(_ division: Division?) {
-        guard weightKg == nil, let division, let official else { return }
-        weightKg = official.kilograms(division)
-        if notes == nil { notes = official.note(division) }
+    var isSandbagLunge: Bool { exerciseName == OfficialStation.sandbagLunges.name }
+
+    /// Pone el peso por defecto si no hay ninguno escrito.
+    mutating func fillDefaultWeight(_ weights: DefaultWeights?) {
+        guard weightKg == nil, let weights, let exerciseName, let kg = weights.kilograms(for: exerciseName) else { return }
+        weightKg = kg
+        if notes == nil { notes = weights.note(for: exerciseName) }
     }
 
     /// Quita el peso si es el que se puso por defecto.
-    mutating func clearOfficialWeight(_ division: Division?) {
-        guard let division, let official, weightKg == official.kilograms(division) else { return }
+    mutating func clearDefaultWeight(_ weights: DefaultWeights?) {
+        guard let weights, let exerciseName, let kg = weights.kilograms(for: exerciseName), weightKg == kg else { return }
         weightKg = nil
-        if notes == official.note(division) { notes = nil }
+        if notes == weights.note(for: exerciseName) { notes = nil }
+    }
+
+    /// Si la nota dice "2 × 24 kg" y cambia el peso, la nota también.
+    mutating func updateWeightNote(from old: Double?) {
+        guard let old, notes == "2 × \(Format.weight(old))" else { return }
+        notes = weightKg.map { "2 × \(Format.weight($0))" }
     }
 
     /// Cambia de ejercicio y ajusta el peso por defecto; uno escrito a mano se respeta.
-    mutating func change(to newKind: StationKind, division: Division?) {
+    mutating func change(to newKind: StationKind, weights: DefaultWeights?) {
         guard newKind != kind else { return }
-        clearOfficialWeight(division)
+        clearDefaultWeight(weights)
         // El nombre del ejercicio anterior ya no vale; uno inventado sí.
         if kind != .other, ExerciseDictionary.canonical(name).kind == kind { name = "" }
         kind = newKind
-        fillOfficialWeight(division)
+        fillDefaultWeight(weights)
     }
 
     /// Zancadas con el saco de la prueba o sin él.
-    mutating func setSandbag(_ on: Bool, division: Division?) {
-        clearOfficialWeight(division)
+    mutating func setSandbag(_ on: Bool, weights: DefaultWeights?) {
+        clearDefaultWeight(weights)
         name = on ? OfficialStation.sandbagLunges.name : ""
-        fillOfficialWeight(division)
+        fillDefaultWeight(weights)
     }
 }
 
 extension Workout {
-    func withOfficialWeights(_ division: Division?) -> Workout {
+    func withDefaultWeights(_ weights: DefaultWeights?) -> Workout {
         var copy = self
         for b in copy.blocks.indices {
-            for s in copy.blocks[b].stations.indices { copy.blocks[b].stations[s].fillOfficialWeight(division) }
+            for s in copy.blocks[b].stations.indices { copy.blocks[b].stations[s].fillDefaultWeight(weights) }
         }
         return copy
+    }
+}
+
+extension SessionResult {
+    /// Las otras rondas de la misma estación.
+    private func otherRounds(of step: StepResult) -> [Int] {
+        steps.indices.filter {
+            steps[$0].id != step.id && steps[$0].blockIndex == step.blockIndex
+                && steps[$0].station.kind == step.station.kind && steps[$0].station.title == step.station.title
+        }
+    }
+
+    func hasOtherWeights(than step: StepResult) -> Bool {
+        otherRounds(of: step).contains { steps[$0].station.weightKg != step.station.weightKg }
+    }
+
+    mutating func copyWeight(of step: StepResult) {
+        for i in otherRounds(of: step) {
+            let old = steps[i].station.weightKg
+            steps[i].station.weightKg = step.station.weightKg
+            steps[i].station.updateWeightNote(from: old)
+        }
     }
 }

@@ -36,7 +36,7 @@ struct WorkoutEditor: View {
                 }
 
                 ForEach($workout.blocks) { $block in
-                    BlockSection(block: $block, division: store.settings.division) {
+                    BlockSection(block: $block, weights: store.settings.weights) {
                         let id = block.id
                         workout.blocks.removeAll { $0.id == id }
                     }
@@ -68,7 +68,7 @@ struct WorkoutEditor: View {
 
 private struct BlockSection: View {
     @Binding var block: Block
-    let division: Division?
+    let weights: DefaultWeights?
     let onDelete: () -> Void
 
     var body: some View {
@@ -76,7 +76,7 @@ private struct BlockSection: View {
             TextField("Título del bloque (opcional)", text: $block.name)
             BlockFormatFields(block: $block)
             ForEach($block.stations) { $station in
-                NavigationLink { StationEditor(station: $station, division: division) } label: { StationRow(station: station) }
+                NavigationLink { StationEditor(station: $station, weights: weights) } label: { StationRow(station: station) }
             }
             .onDelete { offsets in
                 for i in offsets.sorted(by: >) { block.stations.remove(at: i) }
@@ -159,22 +159,26 @@ struct StationRow: View {
 
 struct StationEditor: View {
     @Binding var station: Station
-    /// Para poner los pesos oficiales por defecto; en el historial no se usa.
-    var division: Division?
+    /// Para poner los pesos por defecto; en el historial no se usan.
+    var weights: DefaultWeights?
     var showsRest = true
+    /// En el historial: copia el peso a las demás rondas. Nil si ya es el mismo.
+    var applyWeight: (() -> Void)?
+    /// Último nombre para el que ya se miró el peso.
+    @State private var checkedName: String?
 
     var body: some View {
         Form {
             Section {
-                Picker("Tipo", selection: Binding(get: { station.kind }, set: { station.change(to: $0, division: division) })) {
+                Picker("Tipo", selection: Binding(get: { station.kind }, set: { station.change(to: $0, weights: weights); checkedName = station.name })) {
                     ForEach(StationKind.allCases) { Text($0.displayName).tag($0) }
                 }
                 LabeledContent("Nombre") {
-                    TextField(station.kind.displayName, text: $station.name).multilineTextAlignment(.trailing)
+                    TextField(station.kind.displayName, text: $station.name).multilineTextAlignment(.trailing).onSubmit(nameDidEnd)
                 }
                 if station.kind == .lunges {
-                    Toggle("Con saco, como en Hyrox", isOn: Binding(get: { station.official == .sandbagLunges },
-                                                                    set: { station.setSandbag($0, division: division) }))
+                    Toggle("Con saco, como en Hyrox", isOn: Binding(get: { station.isSandbagLunge },
+                                                                    set: { station.setSandbag($0, weights: weights); checkedName = station.name }))
                         .tint(Theme.toggle)
                 }
             }
@@ -182,6 +186,10 @@ struct StationEditor: View {
                 field("Distancia (m)", value: $station.distanceMeters)
                 field("Repeticiones", value: $station.reps)
                 field("Peso (kg)", value: $station.weightKg)
+                if let applyWeight {
+                    Button(station.weightKg.map { "Usar \(Format.weight($0)) en todas las rondas" } ?? "Quitar el peso en todas las rondas",
+                           systemImage: "square.on.square", action: applyWeight)
+                }
                 field("Calorías", value: $station.calories)
                 time("Duración", $station.targetSeconds, in: 0...7200, emptyText: "–")
             }
@@ -197,6 +205,16 @@ struct StationEditor: View {
         .keyboardDoneButton()
         .navigationTitle(station.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if checkedName == nil { checkedName = station.name } }
+        .onDisappear(perform: nameDidEnd)
+        .onChange(of: station.weightKg) { old, _ in station.updateWeightNote(from: old) }
+    }
+
+    /// Al terminar de escribir el nombre, pone el peso por defecto de ese ejercicio.
+    private func nameDidEnd() {
+        guard station.name != checkedName else { return }
+        checkedName = station.name
+        station.fillDefaultWeight(weights)
     }
 
     private func time(_ title: String, _ value: Binding<Int?>, in range: ClosedRange<Int>, emptyText: String) -> some View {
@@ -206,13 +224,14 @@ struct StationEditor: View {
 
     private func field(_ title: String, value: Binding<Double?>) -> some View {
         LabeledContent(title) {
-            TextField("–", value: value, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+            NumberField(value: value)
         }
     }
 
     private func field(_ title: String, value: Binding<Int?>) -> some View {
         LabeledContent(title) {
-            TextField("–", value: value, format: .number).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+            NumberField(value: Binding(get: { value.wrappedValue.map(Double.init) }, set: { value.wrappedValue = $0.map { Int($0) } }),
+                        allowsDecimals: false)
         }
     }
 }
