@@ -49,7 +49,7 @@ private struct TotalView: View {
 
                     HStack {
                         metric(manager.kilocalories.map { "\(Int($0.rounded()))" } ?? "–", "kcal")
-                        metric(Format.distance(engine.runDistance), "carrera")
+                        metric(Format.distance((engine.runDistance + (manager.runMeters ?? 0)).rounded()), "carrera")
                     }
                     HStack {
                         metric(Format.bpm(manager.averageHeartRate), "ppm media")
@@ -223,6 +223,7 @@ private struct StationView: View {
         }
 
         clock(countdown(to: engine.nextDeadline ?? now, now: now), color: Theme.text)
+        run(engine, now: now)
 
         // Si todos los intervalos son iguales no hace falta decir qué viene.
         if let next = engine.next {
@@ -259,8 +260,29 @@ private struct StationView: View {
         } else {
             clock(Format.duration(elapsed.rounded(.down)), color: Theme.text)
         }
+        run(engine, now: now)
         caption(workingCaption(engine, now: now))
         action("Hecho") { manager.markDone() }
+    }
+
+    /// En carrera: metros que mide el reloj y ritmo medio de esta serie.
+    @ViewBuilder
+    private func run(_ engine: SessionEngine, now: Date) -> some View {
+        if let start = engine.runStart {
+            let meters = manager.runMeters
+            let pace = meters.flatMap { $0 >= Format.minimumPaceMeters ? now.timeIntervalSince(start) / $0 * 1000 : nil }
+            HStack(alignment: .firstTextBaseline) {
+                Text(meters.map { "≈ \(Format.distance($0.rounded()))" } ?? "– m")
+                Spacer(minLength: 6)
+                Text(pace.map { "\(Format.duration($0)) /km" } ?? "– /km").foregroundStyle(Theme.muted)
+            }
+            .font(Theme.semibold(24))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.leading, 4).padding(.trailing, 14)
+            .accessibilityElement(children: .combine)
+        }
     }
 
     private func workingCaption(_ engine: SessionEngine, now: Date) -> String {
@@ -418,7 +440,7 @@ struct SummaryView: View {
                 ForEach(result.steps) { step in
                     VStack(alignment: .leading) {
                         Text(step.station.title).font(Theme.semibold(19))
-                        Text([Format.duration(step.duration), step.paceText ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text([Format.duration(step.duration), step.paceText ?? "", step.measuredMeters.map { "reloj \(Format.distance($0))" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }

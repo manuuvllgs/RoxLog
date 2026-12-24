@@ -321,7 +321,7 @@
 				DEVELOPMENT_TEAM = X863TX3T3X;
 				INFOPLIST_FILE = "Config/RoxLogWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = RoxLog;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Para mostrar y guardar tu frecuencia cardíaca y calorías en cada estación.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Para mostrar y guardar tu frecuencia cardíaca, las calorías y la distancia que corres.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Para guardar tus entrenos en Salud y Fitness.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.manuvillegas.roxlog;
@@ -343,7 +343,7 @@
 				DEVELOPMENT_TEAM = X863TX3T3X;
 				INFOPLIST_FILE = "Config/RoxLogWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = RoxLog;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Para mostrar y guardar tu frecuencia cardíaca y calorías en cada estación.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Para mostrar y guardar tu frecuencia cardíaca, las calorías y la distancia que corres.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Para guardar tus entrenos en Salud y Fitness.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.manuvillegas.roxlog;

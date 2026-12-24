@@ -87,7 +87,7 @@ struct SessionDetailView: View {
 
                 ForEach($session.steps) { $step in
                     NavigationLink {
-                        StationEditor(station: $step.station, showsRest: false,
+                        StationEditor(station: $step.station, showsRest: false, result: step,
                                       applyWeight: session.hasOtherWeights(than: step) ? { session.copyWeight(of: step) } : nil)
                     } label: {
                         StepRow(step: step)
@@ -121,6 +121,7 @@ struct SessionDetailView: View {
                 stat("Máxima", "\(Format.bpm(session.maxHeartRate)) ppm")
                 if let kcal = session.activeKilocalories { stat("Activas", "\(Int(kcal.rounded())) kcal") }
                 if session.runDistance > 0 { stat("Carrera", Format.distance(session.runDistance)) }
+                if let measured = session.measuredRunDistance { stat("Reloj", Format.distance(measured)) }
             }
             .fixedSize()
         }
@@ -156,7 +157,7 @@ private struct StepRow: View {
     let step: StepResult
 
     private var subtitle: String {
-        [step.roundLabel, step.isPartial ? "a medias" : "", step.station.targetText]
+        [step.roundLabel, step.isPartial ? "a medias" : "", step.distanceText]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

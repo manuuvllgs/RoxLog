@@ -278,23 +278,48 @@ struct StepResult: Codable, Identifiable, Hashable, Sendable {
     var ending: StepEnding?
     /// Posición del bloque dentro del entreno.
     var blockIndex: Int?
+    /// En carreras, lo que ha medido el reloj. Es una estimación.
+    var measuredMeters: Double?
 
     var roundLabel: String { totalRounds == 1 ? "" : "R\(round)" }
     var isPartial: Bool { ending == .partial }
 
     var duration: TimeInterval { end.timeIntervalSince(start) }
 
+    /// "objetivo 200 m · reloj 195 m" en carreras medidas; en lo demás, el objetivo sin más.
+    var distanceText: String {
+        guard let measuredMeters else { return station.targetText }
+        let watch = "reloj \(Format.distance(measuredMeters))"
+        return station.targetText.isEmpty ? watch : "objetivo \(station.targetText) · \(watch)"
+    }
+
+    /// Ritmo por km según los metros del reloj, no según el objetivo.
+    var measuredPaceText: String? {
+        guard let measuredMeters, measuredMeters >= Format.minimumPaceMeters, duration > 0 else { return nil }
+        return Format.duration(duration / measuredMeters * 1000) + " /km"
+    }
+
+    /// Metros de la estación: los planificados o, si no hay, los medidos.
+    var meters: Double? { station.distanceMeters ?? measuredMeters }
+
+    /// El ritmo sale de lo medido por el reloj porque no había distancia planificada.
+    var isMeasuredPace: Bool { station.distanceMeters == nil && measuredMeters != nil }
+
     /// Segundos por unidad de ritmo, con la distancia planificada y el tiempo real.
     var pace: TimeInterval? {
-        // Si acabó el reloj y no tú, el tiempo no es el de la serie.
-        guard ending != .clock, let unit = station.kind.paceUnitMeters,
-              let meters = station.distanceMeters, meters > 0, duration > 0 else { return nil }
+        guard let unit = station.kind.paceUnitMeters, let meters, duration > 0 else { return nil }
+        if isMeasuredPace {
+            guard meters >= Format.minimumPaceMeters else { return nil }
+        } else {
+            // Si acabó el reloj y no tú, el tiempo no es el de la serie.
+            guard ending != .clock, meters > 0 else { return nil }
+        }
         return duration / meters * unit
     }
 
     var paceText: String? {
         guard let pace, let unit = station.kind.paceUnitMeters else { return nil }
-        return Format.duration(pace) + (unit == 1000 ? " /km" : " /500 m")
+        return (isMeasuredPace ? "≈ " : "") + Format.duration(pace) + (unit == 1000 ? " /km" : " /500 m")
     }
 }
 
@@ -370,8 +395,14 @@ struct SessionResult: Codable, Identifiable, Hashable, Sendable {
     var averageHeartRate: Double? { heart.averageBPM }
     var maxHeartRate: Double? { heart.map(\.bpm).max() }
 
+    /// Suma de lo que midió el reloj en las carreras; nil si no midió ninguna.
+    var measuredRunDistance: Double? {
+        let measured = steps.compactMap(\.measuredMeters)
+        return measured.isEmpty ? nil : measured.reduce(0, +)
+    }
+
     var runDistance: Double {
-        steps.filter { $0.station.kind == .run }.compactMap(\.station.distanceMeters).reduce(0, +)
+        steps.filter { $0.station.kind == .run }.compactMap(\.meters).reduce(0, +)
     }
 
     /// Rellena la frecuencia cardíaca de cada estación a partir de las muestras.
@@ -391,6 +422,9 @@ extension Array where Element == HeartSample {
 }
 
 enum Format {
+    /// Con menos metros medidos, el ritmo aún no es fiable.
+    static let minimumPaceMeters = 40.0
+
     static func duration(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded()))
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60

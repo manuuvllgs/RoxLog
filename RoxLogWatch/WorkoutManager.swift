@@ -17,6 +17,8 @@ final class WorkoutManager: NSObject {
     private(set) var kilocalories: Double?
     private(set) var averageHeartRate: Double?
     private(set) var maxHeartRate: Double?
+    /// Metros medidos en la carrera en curso; nil si aún no hay medida o no se está corriendo.
+    private(set) var runMeters: Double?
     /// Aviso si Salud no está disponible. Los tiempos se registran igualmente.
     private(set) var healthMessage: String?
 
@@ -24,6 +26,7 @@ final class WorkoutManager: NSObject {
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
     @ObservationIgnored private var samples: [HeartSample] = []
+    @ObservationIgnored private var distance: DistanceTrack?
     @ObservationIgnored private var isFinalizing = false
     @ObservationIgnored private var lastHardwarePress = Date.distantPast
     @ObservationIgnored private var alerts: Task<Void, Never>?
@@ -49,6 +52,8 @@ final class WorkoutManager: NSObject {
         averageHeartRate = nil
         maxHeartRate = nil
         kilocalories = nil
+        distance = DistanceTrack(start: now)
+        runMeters = nil
         healthMessage = nil
         isFinalizing = false
         self.engine = engine
@@ -62,7 +67,10 @@ final class WorkoutManager: NSObject {
         do {
             let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
             let builder = session.associatedWorkoutBuilder()
-            builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+            let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+            // Con el tipo "Otro", la distancia no se recoge si no se pide.
+            source.enableCollection(for: HKQuantityType(.distanceWalkingRunning), predicate: nil)
+            builder.dataSource = source
             session.delegate = self
             builder.delegate = self
             self.session = session
@@ -105,6 +113,7 @@ final class WorkoutManager: NSObject {
     }
 
     private func engineChanged() {
+        updateRunMeters()
         if engine?.phase == .finished { finish() } else { scheduleAlerts() }
     }
 
@@ -195,7 +204,7 @@ final class WorkoutManager: NSObject {
         if let builder, healthMessage == nil {
             try? await builder.endCollection(at: end)
         }
-        let result = engine.result(heart: samples, kilocalories: kilocalories)
+        let result = engine.result(heart: samples, kilocalories: kilocalories, distance: distance)
 
         // Primero los datos propios; así no dependen de que Salud responda bien.
         if !result.steps.isEmpty { Sync.shared.send(session: result) }
@@ -226,6 +235,15 @@ final class WorkoutManager: NSObject {
         samples.append(HeartSample(date: date, bpm: bpm))
         averageHeartRate = samples.averageBPM
         maxHeartRate = max(maxHeartRate ?? 0, bpm)
+    }
+
+    fileprivate func collect(meters: Double, date: Date) {
+        distance?.add(total: meters, at: date)
+        updateRunMeters()
+    }
+
+    private func updateRunMeters() {
+        runMeters = engine?.runStart.flatMap { distance?.meters(from: $0, to: Date()) }
     }
 
     fileprivate func sessionStopped() {
@@ -266,6 +284,12 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
         }
         if collectedTypes.contains(energy), let statistics = workoutBuilder.statistics(for: energy) {
             kcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie())
+        }
+        let running = HKQuantityType(.distanceWalkingRunning)
+        if collectedTypes.contains(running), let statistics = workoutBuilder.statistics(for: running),
+           let meters = statistics.sumQuantity()?.doubleValue(for: .meter()) {
+            let date = statistics.mostRecentQuantityDateInterval()?.end ?? Date()
+            Task { @MainActor in self.collect(meters: meters, date: date) }
         }
         let values = (bpm, date, kcal)
         Task { @MainActor in self.collect(bpm: values.0, date: values.1, kilocalories: values.2) }

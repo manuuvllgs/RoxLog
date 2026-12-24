@@ -338,9 +338,19 @@ struct SessionEngine: Sendable {
                                   ending: ending, blockIndex: blockIndex))
     }
 
-    func result(heart: [HeartSample], kilocalories: Double?) -> SessionResult {
+    /// Inicio de la carrera en curso; nil si ahora no se corre.
+    var runStart: Date? {
+        guard case .working(let since) = phase, currentStations.count == 1, current.station.kind == .run else { return nil }
+        return since
+    }
+
+    func result(heart: [HeartSample], kilocalories: Double?, distance: DistanceTrack? = nil) -> SessionResult {
+        var steps = results
+        for i in steps.indices where steps[i].station.kind == .run {
+            steps[i].measuredMeters = distance?.meters(from: steps[i].start, to: steps[i].end)?.rounded()
+        }
         var result = SessionResult(workoutName: workout.name, start: start, end: end ?? start,
-                                   steps: results, heart: heart.sorted { $0.date < $1.date },
+                                   steps: steps, heart: heart.sorted { $0.date < $1.date },
                                    activeKilocalories: kilocalories, blocks: blockResults)
         result.fillHeartRates()
         return result

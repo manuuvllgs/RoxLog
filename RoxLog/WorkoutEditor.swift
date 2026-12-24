@@ -162,6 +162,8 @@ struct StationEditor: View {
     /// Para poner los pesos por defecto; en el historial no se usan.
     var weights: DefaultWeights?
     var showsRest = true
+    /// En el historial, lo que pasó de verdad: para enseñar la medición del reloj.
+    var result: StepResult?
     /// En el historial: copia el peso a las demás rondas. Nil si ya es el mismo.
     var applyWeight: (() -> Void)?
     /// Último nombre para el que ya se miró el peso.
@@ -193,6 +195,21 @@ struct StationEditor: View {
                 field("Calorías", value: $station.calories)
                 time("Duración", $station.targetSeconds, in: 0...7200, emptyText: "–")
             }
+            if let result, let measured = result.measuredMeters {
+                Section {
+                    LabeledContent("Distancia", value: Format.distance(measured))
+                    if let target = station.distanceMeters, target > 0 {
+                        LabeledContent("Diferencia con el objetivo", value: difference(measured - target))
+                    }
+                    if let pace = result.measuredPaceText { LabeledContent("Ritmo con esta distancia", value: pace) }
+                } header: {
+                    Text("Medición del reloj")
+                } footer: {
+                    Text(station.distanceMeters == nil
+                         ? "Es una estimación. Como no hay distancia objetivo, el ritmo de la sesión sale de ella."
+                         : "Es una estimación y no cambia el resultado: el ritmo de la sesión usa la distancia objetivo.")
+                }
+            }
             if showsRest {
                 Section { time("Descanso después", $station.restSeconds, in: 0...3600, emptyText: "Sin descanso") }
             }
@@ -208,6 +225,11 @@ struct StationEditor: View {
         .onAppear { if checkedName == nil { checkedName = station.name } }
         .onDisappear(perform: nameDidEnd)
         .onChange(of: station.weightKg) { old, _ in station.updateWeightNote(from: old) }
+    }
+
+    private func difference(_ meters: Double) -> String {
+        let text = Format.distance(abs(meters))
+        return meters.rounded() == 0 ? "ninguna" : meters > 0 ? "\(text) más" : "\(text) menos"
     }
 
     /// Al terminar de escribir el nombre, pone el peso por defecto de ese ejercicio.
