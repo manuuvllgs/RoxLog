@@ -217,7 +217,7 @@ struct Workout: Codable, Identifiable, Hashable, Sendable {
         return timed.isEmpty ? (count == 1 ? "1 estación" : "\(count) estaciones") : timed.joined(separator: " + ")
     }
 
-    /// Orden oficial de Hyrox, sin pesos porque dependen de la categoría.
+    /// Orden oficial de Hyrox, sin pesos: los pone `withOfficialWeights` según la categoría.
     static func hyroxSimulation() -> Workout {
         func run() -> Station { Station(kind: .run, name: "Carrera", distanceMeters: 1000) }
         let stations: [Station] = [

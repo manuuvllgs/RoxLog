@@ -5,6 +5,9 @@ import Observation
 final class Store {
     private(set) var workouts: [Workout] = JSONFile.load([Workout].self, from: "entrenos.json") ?? []
     private(set) var sessions: [SessionResult] = JSONFile.load([SessionResult].self, from: "sesiones.json") ?? []
+    var settings: AppSettings = JSONFile.load(AppSettings.self, from: "ajustes.json") ?? AppSettings() {
+        didSet { JSONFile.save(settings, to: "ajustes.json") }
+    }
 
     func start() {
         Sync.shared.onActivated = { [weak self] in self?.push() }

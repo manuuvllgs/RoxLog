@@ -36,7 +36,7 @@ struct WorkoutEditor: View {
                 }
 
                 ForEach($workout.blocks) { $block in
-                    BlockSection(block: $block) {
+                    BlockSection(block: $block, division: store.settings.division) {
                         let id = block.id
                         workout.blocks.removeAll { $0.id == id }
                     }
@@ -67,6 +67,7 @@ struct WorkoutEditor: View {
 
 private struct BlockSection: View {
     @Binding var block: Block
+    let division: Division?
     let onDelete: () -> Void
 
     var body: some View {
@@ -74,7 +75,7 @@ private struct BlockSection: View {
             TextField("Título del bloque (opcional)", text: $block.name)
             BlockFormatFields(block: $block)
             ForEach($block.stations) { $station in
-                NavigationLink { StationEditor(station: $station) } label: { StationRow(station: station) }
+                NavigationLink { StationEditor(station: $station, division: division) } label: { StationRow(station: station) }
             }
             .onDelete { offsets in
                 for i in offsets.sorted(by: >) { block.stations.remove(at: i) }
@@ -157,16 +158,22 @@ struct StationRow: View {
 
 struct StationEditor: View {
     @Binding var station: Station
+    /// Para poner los pesos oficiales por defecto; en el historial no se usa.
+    var division: Division?
     var showsRest = true
 
     var body: some View {
         Form {
             Section {
-                Picker("Tipo", selection: $station.kind) {
+                Picker("Tipo", selection: Binding(get: { station.kind }, set: { station.change(to: $0, division: division) })) {
                     ForEach(StationKind.allCases) { Text($0.displayName).tag($0) }
                 }
                 LabeledContent("Nombre") {
                     TextField(station.kind.displayName, text: $station.name).multilineTextAlignment(.trailing)
+                }
+                if station.kind == .lunges {
+                    Toggle("Con saco, como en Hyrox", isOn: Binding(get: { station.official == .sandbagLunges },
+                                                                    set: { station.setSandbag($0, division: division) }))
                 }
             }
             Section("Objetivo") {

@@ -11,6 +11,7 @@ struct RoxLogApp: App {
             TabView {
                 Tab("Entrenos", systemImage: "list.bullet.rectangle") { WorkoutsView() }
                 Tab("Historial", systemImage: "chart.xyaxis.line") { HistoryView() }
+                Tab("Ajustes", systemImage: "gearshape") { SettingsView() }
             }
             .environment(store)
             .tint(Theme.accent)

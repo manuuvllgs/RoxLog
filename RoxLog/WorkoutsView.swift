@@ -47,7 +47,7 @@ struct WorkoutsView: View {
             CameraView { image in Task { await read(image) } }.ignoresSafeArea()
         }
         .sheet(isPresented: $showText) {
-            PasteTextView { draft = Draft(workout: $0, note: "Revísalo antes de guardar.") }
+            PasteTextView { draft = Draft(workout: $0.withOfficialWeights(store.settings.division), note: "Revísalo antes de guardar.") }
         }
         .sheet(item: $draft) { WorkoutEditor(draft: $0) }
         .alert("No se ha podido leer", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
@@ -80,7 +80,7 @@ struct WorkoutsView: View {
             Button("Crear a mano", systemImage: "square.and.pencil") {
                 draft = Draft(workout: Workout(name: "Nuevo entreno", blocks: [Block(stations: [Station(kind: .run)])]))
             }
-            Button("Simulacro Hyrox", systemImage: "flag.checkered") { draft = Draft(workout: .hyroxSimulation()) }
+            Button("Simulacro Hyrox", systemImage: "flag.checkered") { draft = Draft(workout: .hyroxSimulation().withOfficialWeights(store.settings.division)) }
         } label: {
             Label("Añadir", systemImage: "plus")
         }
@@ -99,7 +99,7 @@ struct WorkoutsView: View {
         defer { isReading = false }
         do {
             let result = try await PhotoReader.read(image)
-            draft = Draft(workout: result.workout, image: image, note: result.note)
+            draft = Draft(workout: result.workout.withOfficialWeights(store.settings.division), image: image, note: result.note)
         } catch {
             errorMessage = error.localizedDescription
         }
