@@ -1,0 +1,54 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class Store {
+    private(set) var workouts: [Workout] = JSONFile.load([Workout].self, from: "entrenos.json") ?? []
+    private(set) var sessions: [SessionResult] = JSONFile.load([SessionResult].self, from: "sesiones.json") ?? []
+
+    func start() {
+        Sync.shared.onActivated = { [weak self] in self?.push() }
+        Sync.shared.onSession = { [weak self] in self?.receive($0) }
+        Sync.shared.activate()
+    }
+
+    func save(_ workout: Workout) {
+        if let i = workouts.firstIndex(where: { $0.id == workout.id }) {
+            workouts[i] = workout
+        } else {
+            workouts.insert(workout, at: 0)
+        }
+        workoutsChanged()
+    }
+
+    func deleteWorkouts(at offsets: IndexSet) {
+        for i in offsets.sorted(by: >) { workouts.remove(at: i) }
+        workoutsChanged()
+    }
+
+    func update(_ session: SessionResult) {
+        guard let i = sessions.firstIndex(where: { $0.id == session.id }) else { return }
+        sessions[i] = session
+        JSONFile.save(sessions, to: "sesiones.json")
+    }
+
+    func deleteSession(id: UUID) {
+        sessions.removeAll { $0.id == id }
+        JSONFile.save(sessions, to: "sesiones.json")
+    }
+
+    private func receive(_ session: SessionResult) {
+        // El reloj puede reenviar una sesión; no hay que pisar lo corregido aquí.
+        guard !sessions.contains(where: { $0.id == session.id }) else { return }
+        sessions.append(session)
+        sessions.sort { $0.start > $1.start }
+        JSONFile.save(sessions, to: "sesiones.json")
+    }
+
+    private func workoutsChanged() {
+        JSONFile.save(workouts, to: "entrenos.json")
+        push()
+    }
+
+    private func push() { Sync.shared.send(workouts: workouts) }
+}
