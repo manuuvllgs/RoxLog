@@ -10,6 +10,10 @@ struct AppSettings: Codable, Equatable {
     var customWeights: [String: Double] = [:]
     /// Ejercicios añadidos al perfil, además de las pruebas de Hyrox.
     var customExercises: [String] = []
+    /// Pulsaciones máximas, para las zonas. Puede estar a medio escribir: para calcular, `validMaximum`.
+    var maxHeartRate: Int?
+
+    var validMaximum: Int? { maxHeartRate.flatMap { (100...240).contains($0) ? $0 : nil } }
 
     /// Nil si aún no se ha elegido nada: entonces no se ponen pesos.
     var weights: DefaultWeights? {
@@ -46,6 +50,7 @@ extension AppSettings {
         // Si un ejercicio ha cambiado de nombre en el diccionario, se pasa al nuevo.
         let weights = try c.decodeIfPresent([String: Double].self, forKey: .customWeights) ?? [:]
         customWeights = Dictionary(weights.map { (ExerciseDictionary.weightKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        maxHeartRate = try c.decodeIfPresent(Int.self, forKey: .maxHeartRate)
         for name in try c.decodeIfPresent([String].self, forKey: .customExercises) ?? [] { add(ExerciseDictionary.weightKey(name)) }
     }
 }
@@ -64,7 +69,7 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    ScreenHeader(title: "Ajustes", detail: "Pesos por defecto")
+                    ScreenHeader(title: "Ajustes", detail: "Pesos y pulso")
 
                     ChoiceButtons(title: "Categoría", options: [("Open", Choice.open), ("Pro", .pro), ("Personalizado", .custom)],
                                   selection: choice, onSelect: select)
@@ -87,6 +92,8 @@ struct SettingsView: View {
                             note("Elige hombre o mujer para que las pruebas de Hyrox salgan con su peso oficial.")
                         }
                     }
+
+                    heartRate
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
@@ -101,6 +108,27 @@ struct SettingsView: View {
                 store.settings.add(exercise)
                 store.settings.customWeights[exercise] = kilograms
             }
+        }
+    }
+
+    private var heartRate: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Pulso").font(.subheadline).foregroundStyle(Theme.text)
+            HStack(spacing: 8) {
+                Text("Frecuencia máxima")
+                Spacer()
+                NumberField(value: Binding(get: { store.settings.maxHeartRate.map(Double.init) },
+                                           set: { store.settings.maxHeartRate = $0.map { Int($0) } }), allowsDecimals: false)
+                    .frame(width: 72, height: 36)
+                    .padding(.horizontal, 8)
+                    .background(Theme.line, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+                    .accessibilityLabel("Frecuencia máxima en pulsaciones por minuto")
+                Text("ppm").foregroundStyle(Theme.muted)
+            }
+            .font(Theme.semibold(22))
+            .foregroundStyle(Theme.text)
+            .card(showsBar: true)
+            note("Decide las zonas de color de la gráfica. Si no la sabes, 220 menos tu edad es una aproximación. Vacío, se usan \(HeartZone.standardMaximum).")
         }
     }
 

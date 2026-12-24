@@ -76,9 +76,9 @@ struct SessionDetailView: View {
                 }
 
                 if session.heart.count > 1 {
-                    HeartChart(session: session).frame(height: 130).padding(.top, 24)
-                    Text("Pulso · carreras sombreadas")
-                        .font(.footnote).foregroundStyle(Theme.muted).padding(.top, 6)
+                    HeartChart(session: session, maximum: maximum).frame(height: 150).padding(.top, 24)
+                    ZoneLegend(durations: HeartZone.durations(session.heart, maximum: maximum), maximum: maximum).padding(.top, 10)
+                    Text(zoneNote).font(.footnote).foregroundStyle(Theme.muted).padding(.top, 8)
                 }
 
                 StepColumns(name: Text("Estación"), time: Text("Tiempo"), pace: Text("Ritmo"), heart: Text("ppm"))
@@ -107,6 +107,16 @@ struct SessionDetailView: View {
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: session) { _, new in store.update(new) }
+    }
+
+    private var maximum: Int { store.settings.validMaximum ?? HeartZone.standardMaximum }
+
+    private var zoneNote: String {
+        let base = "Zonas con una máxima de \(maximum) ppm. Carreras sombreadas."
+        if let top = session.maxHeartRate, Int(top.rounded()) > maximum {
+            return "\(base) Aquí llegaste a \(Format.bpm(top)): revisa tu máxima en Ajustes."
+        }
+        return store.settings.validMaximum == nil ? "\(base) Pon la tuya en Ajustes." : base
     }
 
     private var summary: some View {
@@ -187,9 +197,52 @@ private struct StepRow: View {
     }
 }
 
-/// Pulso durante la sesión; las zonas sombreadas son las carreras.
+private extension HeartZone {
+    var color: Color {
+        switch self {
+        case .z1: Color(hex: 0x9A9A9A)
+        case .z2: Color(hex: 0x4DA3FF)
+        case .z3: Color(hex: 0x3DDC84)
+        case .z4: Color(hex: 0xFF9500)
+        case .z5: Color(hex: 0xFF3B30)
+        }
+    }
+}
+
+/// Color, pulsaciones y tiempo de cada zona.
+private struct ZoneLegend: View {
+    let durations: [HeartZone: TimeInterval]
+    let maximum: Int
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(HeartZone.allCases) { zone in
+                VStack(alignment: .leading, spacing: 1) {
+                    Rectangle().fill(zone.color).frame(height: 3).padding(.bottom, 3)
+                    Text(zone.name).font(.footnote.weight(.semibold))
+                    Text(Format.duration(durations[zone] ?? 0)).font(Theme.semibold(20)).monospacedDigit()
+                    Text(range(zone)).font(.caption2).foregroundStyle(Theme.muted)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func range(_ zone: HeartZone) -> String {
+        let from = Int(zone.lowerBound(maximum: maximum).rounded(.up))
+        guard let next = HeartZone(rawValue: zone.rawValue + 1) else { return "\(from) o más" }
+        let to = Int(next.lowerBound(maximum: maximum).rounded(.up)) - 1
+        return zone == .z1 ? "hasta \(to)" : "\(from)–\(to)"
+    }
+}
+
+/// Pulso durante la sesión, con el color de cada zona; los tramos sombreados son las carreras.
 private struct HeartChart: View {
     let session: SessionResult
+    let maximum: Int
 
     private var range: ClosedRange<Double> {
         let values = session.heart.map(\.bpm)
@@ -206,9 +259,14 @@ private struct HeartChart: View {
                 RectangleMark(xStart: .value("Inicio", minute(step.start)), xEnd: .value("Fin", minute(step.end)))
                     .foregroundStyle(Theme.surface)
             }
-            ForEach(session.heart, id: \.self) { sample in
-                LineMark(x: .value("Minuto", minute(sample.date)), y: .value("ppm", sample.bpm))
-                    .foregroundStyle(Theme.accent)
+            // Cada trozo es una serie aparte para que tenga su propio color.
+            ForEach(HeartZone.segments(session.heart, maximum: maximum)) { segment in
+                ForEach(segment.points, id: \.self) { sample in
+                    LineMark(x: .value("Minuto", minute(sample.date)), y: .value("ppm", sample.bpm),
+                             series: .value("Tramo", segment.id))
+                        .foregroundStyle(segment.zone.color)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                }
             }
         }
         .chartYScale(domain: range)
