@@ -178,6 +178,15 @@ struct StationEditor: View {
                 LabeledContent("Nombre") {
                     TextField(station.kind.displayName, text: $station.name).multilineTextAlignment(.trailing).onSubmit(nameDidEnd)
                 }
+                if station.kind == .bike {
+                    Picker("Máquina", selection: $station.name) {
+                        ForEach(["BikeErg", "Assault bike", "Echo bike"], id: \.self) { Text($0).tag($0) }
+                        // Bici sin concretar, o el nombre que ya tuviera.
+                        if !["BikeErg", "Assault bike", "Echo bike"].contains(station.name) {
+                            Text(station.name.isEmpty ? "Sin concretar" : station.name).tag(station.name)
+                        }
+                    }
+                }
                 if station.kind == .lunges {
                     Toggle("Con saco, como en Hyrox", isOn: Binding(get: { station.isSandbagLunge },
                                                                     set: { station.setSandbag($0, weights: weights); checkedName = station.name }))

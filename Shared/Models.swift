@@ -37,14 +37,25 @@ enum StationKind: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Metros a los que se refiere el ritmo: 1000 (min/km) o 500 (ergómetros).
+    /// Metros a los que se refiere el ritmo: 1000 en carrera y bici, 500 en remo y SkiErg, como en sus pantallas.
     var paceUnitMeters: Double? {
         switch self {
-        case .run: 1000
+        case .run, .bike: 1000
         case .skiErg, .row: 500
         default: nil
         }
     }
+
+    var paceUnitText: String {
+        switch self {
+        case .run: "/km"
+        case .skiErg, .row: "/500 m"
+        default: "/1000 m"
+        }
+    }
+
+    /// Máquinas que cuentan calorías.
+    var countsCalories: Bool { [.skiErg, .row, .bike].contains(self) }
 }
 
 /// Una estación o serie, tal y como está planificada.
@@ -317,9 +328,18 @@ struct StepResult: Codable, Identifiable, Hashable, Sendable {
         return duration / meters * unit
     }
 
+    /// En las máquinas, cuando el objetivo son calorías y no metros.
+    var caloriesPerMinute: Double? {
+        // Si acabó el reloj y no tú, no se sabe cuántas hiciste.
+        guard ending != .clock, station.kind.countsCalories, station.distanceMeters == nil,
+              let calories = station.calories, calories > 0, duration > 0 else { return nil }
+        return Double(calories) / duration * 60
+    }
+
+    /// Ritmo o, si va por calorías, calorías por minuto.
     var paceText: String? {
-        guard let pace, let unit = station.kind.paceUnitMeters else { return nil }
-        return (isMeasuredPace ? "≈ " : "") + Format.duration(pace) + (unit == 1000 ? " /km" : " /500 m")
+        guard let pace else { return caloriesPerMinute.map { "\(Format.number(($0 * 10).rounded() / 10)) cal/min" } }
+        return (isMeasuredPace ? "≈ " : "") + Format.duration(pace) + " " + station.kind.paceUnitText
     }
 }
 
