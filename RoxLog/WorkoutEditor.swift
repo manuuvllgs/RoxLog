@@ -47,6 +47,7 @@ struct WorkoutEditor: View {
                 }
             }
             .cronoBackground()
+            .keyboardDoneButton()
             .navigationTitle("Entreno")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,31 +98,30 @@ private struct BlockFormatFields: View {
         case .rounds:
             Stepper("Rondas: \(block.rounds)", value: $block.rounds, in: 1...50)
             Toggle("Time cap", isOn: Binding(get: { block.limitSeconds != nil }, set: { block.limitSeconds = $0 ? 1200 : nil }))
-            if block.limitSeconds != nil { time("Límite", $block.limitSeconds, 1200, step: 30, in: 30...7200) }
+            if block.limitSeconds != nil { time("Límite", $block.limitSeconds, 1200, in: 30...7200) }
         case .amrap:
-            time("Duración", $block.limitSeconds, 600, step: 30, in: 30...7200)
+            time("Duración", $block.limitSeconds, 600, in: 30...7200)
         case .emom:
-            time("Cada", $block.workSeconds, 60, step: 15, in: 15...900)
+            time("Cada", $block.workSeconds, 60, in: 15...900)
             Stepper("Intervalos: \(block.slotCount)", value: Binding(get: { block.slotCount },
                                                                      set: { block.limitSeconds = $0 * block.workLength }), in: 1...100)
             LabeledContent("Duración total", value: Format.duration(Double(block.slotCount * block.slotLength)))
             if block.stations.count > 1 { Toggle("Todos los ejercicios en cada intervalo", isOn: $block.allInEachInterval) }
         case .intervals:
-            time("Trabajo", $block.workSeconds, 20, step: 5, in: 5...900)
-            time("Descanso", $block.pauseSeconds, 10, step: 5, in: 0...900)
+            time("Trabajo", $block.workSeconds, 20, in: 5...900)
+            time("Descanso", $block.pauseSeconds, 10, in: 0...900)
             Stepper(block.stations.count > 1 ? "Vueltas: \(block.rounds)" : "Series: \(block.rounds)", value: $block.rounds, in: 1...50)
         }
-        if block.format != .rounds { time("Descanso al terminar", $block.restAfterSeconds, 0, step: 15, in: 0...1800) }
+        if block.format != .rounds { time("Descanso al terminar", $block.restAfterSeconds, 0, in: 0...1800) }
     }
 
     /// Cambia el intervalo de un EMOM sin cambiar cuántos hay.
-    private func time(_ title: String, _ value: Binding<Int?>, _ standard: Int, step: Int, in range: ClosedRange<Int>) -> some View {
-        let seconds = value.wrappedValue ?? standard
-        return Stepper("\(title): \(Format.duration(Double(seconds)))", value: Binding(get: { seconds }, set: { new in
+    private func time(_ title: String, _ value: Binding<Int?>, _ standard: Int, in range: ClosedRange<Int>) -> some View {
+        TimeField(title, seconds: Binding(get: { value.wrappedValue ?? standard }, set: { new in
             let slots = block.slotCount
             value.wrappedValue = new
             if block.format == .emom { block.limitSeconds = slots * block.workLength }
-        }), in: range, step: step)
+        }), in: range, emptyText: range.lowerBound == 0 ? "Sin descanso" : nil)
     }
 
     private func change(to format: BlockFormat) {
@@ -174,10 +174,10 @@ struct StationEditor: View {
                 field("Repeticiones", value: $station.reps)
                 field("Peso (kg)", value: $station.weightKg)
                 field("Calorías", value: $station.calories)
-                field("Duración (s)", value: $station.targetSeconds)
+                time("Duración", $station.targetSeconds, in: 0...7200, emptyText: "–")
             }
             if showsRest {
-                Section { field("Descanso después (s)", value: $station.restSeconds) }
+                Section { time("Descanso después", $station.restSeconds, in: 0...3600, emptyText: "Sin descanso") }
             }
             Section("Notas") {
                 TextField("Notas", text: Binding(get: { station.notes ?? "" },
@@ -185,8 +185,14 @@ struct StationEditor: View {
             }
         }
         .cronoBackground()
+        .keyboardDoneButton()
         .navigationTitle(station.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func time(_ title: String, _ value: Binding<Int?>, in range: ClosedRange<Int>, emptyText: String) -> some View {
+        TimeField(title, seconds: Binding(get: { value.wrappedValue ?? 0 }, set: { value.wrappedValue = $0 > 0 ? $0 : nil }),
+                  in: range, emptyText: emptyText)
     }
 
     private func field(_ title: String, value: Binding<Double?>) -> some View {
