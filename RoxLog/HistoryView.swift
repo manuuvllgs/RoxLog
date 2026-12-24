@@ -21,13 +21,14 @@ struct HistoryView: View {
                 .onDelete { offsets in
                     for id in offsets.map({ store.sessions[$0].id }) { store.deleteSession(id: id) }
                 }
-                .listRowBackground(Theme.surface)
+                .listRowBackground(CardBackground(showsAccent: true))
             }
-            .cronoBackground()
+            .backdrop(.history)
             .overlay {
                 if store.sessions.isEmpty {
                     ContentUnavailableView("Sin sesiones", systemImage: "applewatch",
                                            description: Text("Aquí aparecerán los entrenos que hagas con el reloj."))
+                        .panel()
                 }
             }
             .navigationTitle("Historial")

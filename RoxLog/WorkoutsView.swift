@@ -28,9 +28,9 @@ struct WorkoutsView: View {
                         .buttonStyle(.plain)
                 }
                 .onDelete { store.deleteWorkouts(at: $0) }
-                .listRowBackground(Theme.surface)
+                .listRowBackground(CardBackground(showsAccent: true))
             }
-            .cronoBackground()
+            .backdrop(.workouts)
             .overlay { emptyOrReading }
             .navigationTitle("Entrenos")
             .toolbar {
@@ -60,12 +60,16 @@ struct WorkoutsView: View {
     @ViewBuilder
     private var emptyOrReading: some View {
         if isReading {
-            ProgressView("Leyendo el entreno…")
-                .padding(24)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            ZStack {
+                Backdrop(place: .loading)
+                ProgressView("Leyendo el entreno…")
+                    .padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
         } else if store.workouts.isEmpty {
             ContentUnavailableView("Aún no hay entrenos", systemImage: "camera",
                                    description: Text("Pulsa + y haz una foto a la pizarra."))
+                .panel()
         }
     }
 

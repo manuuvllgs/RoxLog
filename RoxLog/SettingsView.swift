@@ -30,7 +30,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("En los entrenos nuevos, las pruebas de Hyrox que no lleven peso escrito tendrán el oficial. Los demás ejercicios se quedan sin peso.")
                 }
-                .listRowBackground(Theme.surface)
+                .listRowBackground(CardBackground())
 
                 if let division = store.settings.division {
                     Section {
@@ -42,10 +42,10 @@ struct SettingsView: View {
                     } footer: {
                         Text("En los trineos, el peso incluye el propio trineo.")
                     }
-                    .listRowBackground(Theme.surface)
+                    .listRowBackground(CardBackground())
                 }
             }
-            .cronoBackground()
+            .backdrop(.settings)
             .navigationTitle("Ajustes")
         }
     }

@@ -13,6 +13,7 @@ struct RoxLogApp: App {
                 Tab("Historial", systemImage: "chart.xyaxis.line") { HistoryView() }
                 Tab("Ajustes", systemImage: "gearshape") { SettingsView() }
             }
+            .overlay { LoadingScreen() }
             .environment(store)
             .tint(Theme.accent)
             .preferredColorScheme(.dark)
