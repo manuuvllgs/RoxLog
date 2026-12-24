@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -181,15 +182,36 @@ private struct TimeTyping: View {
 }
 
 extension View {
-    /// Botón "Listo" encima del teclado: el numérico no trae tecla para cerrarlo.
-    func keyboardDoneButton() -> some View {
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Listo") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    /// Para cerrar el teclado, porque el numérico no trae tecla: botón "Listo" justo encima, o deslizar la pantalla.
+    func keyboardDoneButton() -> some View { modifier(KeyboardDoneBar()) }
+}
+
+/// Barra propia en vez de la del sistema (`placement: .keyboard`), que en algunas pantallas no aparece.
+private struct KeyboardDoneBar: ViewModifier {
+    @State private var isKeyboardShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollDismissesKeyboard(.immediately)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isKeyboardShown {
+                    HStack {
+                        Spacer()
+                        Button("Listo") {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
+                        .prominent()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial)
                 }
             }
-        }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                isKeyboardShown = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                isKeyboardShown = false
+            }
     }
 }

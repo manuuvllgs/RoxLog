@@ -268,6 +268,7 @@ private struct AddWeightView: View {
             }
         }
         .cronoBackground()
+        .keyboardDoneButton()
         .navigationTitle(exercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: material) { _, new in

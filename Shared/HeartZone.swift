@@ -67,3 +67,39 @@ enum HeartZone: Int, CaseIterable, Identifiable, Sendable {
         return result
     }
 }
+
+/// Trozo de la línea de pulso, dentro o fuera de lo que se ha seleccionado.
+struct HeartPiece: Sendable {
+    let isHighlighted: Bool
+    let samples: [HeartSample]
+
+    /// Corta el pulso justo en los bordes de los tramos elegidos. Sin tramos, todo cuenta como destacado.
+    static func split(_ samples: [HeartSample], highlighting intervals: [ClosedRange<Date>]) -> [HeartPiece] {
+        guard let first = samples.first, let last = samples.last else { return [] }
+        guard !intervals.isEmpty else { return [HeartPiece(isHighlighted: true, samples: samples)] }
+        let cuts = Set(intervals.flatMap { [$0.lowerBound, $0.upperBound] }).filter { $0 > first.date && $0 < last.date }.sorted()
+
+        var result: [HeartPiece] = []
+        var current = [first]
+        var pending = cuts[...]
+        func close() {
+            guard current.count > 1, let start = current.first?.date, let end = current.last?.date else { return }
+            let middle = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
+            result.append(HeartPiece(isHighlighted: intervals.contains { $0.contains(middle) }, samples: current))
+        }
+        for sample in samples.dropFirst() {
+            while let cut = pending.first, cut <= sample.date, let previous = current.last {
+                pending.removeFirst()
+                let length = sample.date.timeIntervalSince(previous.date)
+                let share = length > 0 ? cut.timeIntervalSince(previous.date) / length : 1
+                let edge = HeartSample(date: cut, bpm: previous.bpm + (sample.bpm - previous.bpm) * share)
+                if edge != previous { current.append(edge) }
+                close()
+                current = [edge]
+            }
+            if sample != current.last { current.append(sample) }
+        }
+        close()
+        return result
+    }
+}

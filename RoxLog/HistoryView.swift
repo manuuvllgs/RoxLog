@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 struct HistoryView: View {
@@ -50,8 +49,13 @@ struct HistoryView: View {
 struct SessionDetailView: View {
     @Environment(Store.self) private var store
     @State private var session: SessionResult
+    @State private var selection: StepSelection?
+    @State private var zoom: ChartZoom
 
-    init(session: SessionResult) { _session = State(initialValue: session) }
+    init(session: SessionResult) {
+        _session = State(initialValue: session)
+        _zoom = State(initialValue: ChartZoom(total: session.duration / 60))
+    }
 
     var body: some View {
         ScrollView {
@@ -75,9 +79,10 @@ struct SessionDetailView: View {
                     .padding(.top, 20)
                 }
 
+                chartSection
+
                 if session.heart.count > 1 {
-                    HeartChart(session: session, maximum: maximum).frame(height: 150).padding(.top, 24)
-                    ZoneLegend(durations: HeartZone.durations(session.heart, maximum: maximum), maximum: maximum).padding(.top, 10)
+                    ZoneLegend(durations: HeartZone.durations(session.heart, maximum: maximum), maximum: maximum).padding(.top, 14)
                     Text(zoneNote).font(.footnote).foregroundStyle(Theme.muted).padding(.top, 8)
                 }
 
@@ -85,19 +90,17 @@ struct SessionDetailView: View {
                     .font(.footnote).foregroundStyle(Theme.muted)
                     .padding(.top, 24).padding(.bottom, 8)
 
-                ForEach($session.steps) { $step in
-                    NavigationLink {
-                        StationEditor(station: $step.station, showsRest: false, result: step,
-                                      applyWeight: session.hasOtherWeights(than: step) ? { session.copyWeight(of: step) } : nil)
-                    } label: {
-                        StepRow(step: step)
+                ForEach(session.steps) { step in
+                    Button { select(.step(step.id)) } label: {
+                        StepRow(step: step, color: colors[step.station.title] ?? Theme.muted, isSelected: isSelected(step))
                     }
                     .buttonStyle(.plain)
+                    if selection == .step(step.id) { editButton(step) }
                 }
 
                 Text(session.steps.contains(where: \.isPartial)
-                     ? "Toca las estaciones a medias y escribe hasta dónde llegaste: la puntuación se recalcula."
-                     : "Toca una estación para corregir lo que hiciste. El ritmo se recalcula.")
+                     ? "Toca una estación para destacarla en la gráfica de arriba, y Editar para corregirla. En las que quedaron a medias, escribe hasta dónde llegaste."
+                     : "Toca una estación para destacarla en la gráfica de arriba, y Editar para corregir lo que hiciste.")
                     .font(.footnote).foregroundStyle(Theme.muted).padding(.top, 16)
             }
             .padding(.horizontal, 22)
@@ -109,10 +112,130 @@ struct SessionDetailView: View {
         .onChange(of: session) { _, new in store.update(new) }
     }
 
+    /// Un color por ejercicio, siempre en el mismo orden.
+    private var colors: [String: Color] { ExercisePalette.colors(for: session.steps) }
+
+    private func isSelected(_ step: StepResult) -> Bool { selection?.matches(step) ?? false }
+
+    /// Tocar lo que ya está elegido lo quita.
+    private func select(_ new: StepSelection) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            selection = selection == new ? nil : new
+            // Con zoom, la gráfica se mueve hasta lo elegido.
+            if zoom.isZoomed, let selectedRange { zoom.reveal(selectedRange) }
+        }
+    }
+
+    /// Minutos entre el principio y el final de lo elegido.
+    private var selectedRange: ClosedRange<Double>? {
+        let steps = session.steps.filter { isSelected($0) }
+        guard let first = steps.map(\.start).min(), let last = steps.map(\.end).max(), first <= last else { return nil }
+        return first.timeIntervalSince(session.start) / 60...last.timeIntervalSince(session.start) / 60
+    }
+
+    /// La primera vez va a lo elegido, si lo hay; después acerca poco a poco.
+    private func zoomIn() {
+        withAnimation(.easeOut(duration: 0.25)) {
+            if !zoom.isZoomed, let selectedRange { zoom.fit(selectedRange) } else { zoom.scale(by: 2) }
+        }
+    }
+
+    private func zoomOut() { withAnimation(.easeOut(duration: 0.25)) { zoom.scale(by: 0.5) } }
+
+    private var zoomButtons: some View {
+        HStack(spacing: 8) {
+            zoomButton("minus.magnifyingglass", "Alejar", isEnabled: zoom.isZoomed, action: zoomOut)
+            zoomButton("plus.magnifyingglass", "Acercar", isEnabled: zoom.canZoomIn, action: zoomIn)
+        }
+    }
+
+    private func zoomButton(_ symbol: String, _ title: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .foregroundStyle(isEnabled ? Theme.text : Theme.line)
+                .frame(width: 40, height: 32)
+                .overlay { RoundedRectangle(cornerRadius: Theme.cornerRadius).stroke(Theme.line, lineWidth: 1) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityLabel(title)
+    }
+
+    private var chartSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if session.heart.count > 1 {
+                HeartChart(session: session, maximum: maximum, colors: colors, selection: selection, zoom: $zoom) { id in
+                    withAnimation(.easeOut(duration: 0.2)) { selection = id.map(StepSelection.step) }
+                }
+                .frame(height: 165)
+            }
+            HStack(spacing: 8) {
+                if session.heart.count > 1 { zoomButtons }
+                ExerciseLegend(steps: session.steps, colors: colors, selection: selection) { select(.exercise($0)) }
+            }
+            selectionLine.frame(minHeight: 36)
+        }
+        .padding(.top, 24)
+    }
+
+    /// Sale debajo de la estación elegida, que es donde se está mirando.
+    @ViewBuilder
+    private func editButton(_ step: StepResult) -> some View {
+        if let i = session.steps.firstIndex(where: { $0.id == step.id }) {
+            NavigationLink {
+                StationEditor(station: $session.steps[i].station, showsRest: false, result: step,
+                              applyWeight: session.hasOtherWeights(than: step) ? { session.copyWeight(of: step) } : nil)
+            } label: {
+                Label("Editar", systemImage: "pencil")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+            .padding(.bottom, 10)
+        }
+    }
+
+    /// Lo elegido, con sus datos.
+    @ViewBuilder
+    private var selectionLine: some View {
+        switch selection {
+        case .step(let id):
+            if let i = session.steps.firstIndex(where: { $0.id == id }) {
+                let step = session.steps[i]
+                selectionText("\(step.station.title) \(step.roundLabel)", steps: [step])
+            }
+        case .exercise(let title):
+            let steps = session.steps.filter { $0.station.title == title }
+            selectionText(steps.count == 1 ? title : "\(title) × \(steps.count)", steps: steps)
+        case nil:
+            Text("Toca la gráfica para ver qué ejercicio es. Pellizca para acercar y desliza para moverte.").font(.footnote).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func selectionText(_ title: String, steps: [StepResult]) -> some View {
+        let averages = steps.compactMap(\.averageHeartRate)
+        let average = averages.isEmpty ? nil : averages.reduce(0, +) / Double(averages.count)
+        let duration = steps.map(\.duration).reduce(0, +)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(Theme.semibold(20))
+            Text("\(steps.count == 1 && !steps[0].distanceText.isEmpty ? steps[0].distanceText + " · " : "")\(Format.duration(duration)) · media \(Format.bpm(average)) · máx. \(Format.bpm(steps.compactMap(\.maxHeartRate).max())) ppm")
+                .font(.caption).foregroundStyle(Theme.muted)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var maximum: Int { store.settings.validMaximum ?? HeartZone.standardMaximum }
 
     private var zoneNote: String {
-        let base = "Zonas con una máxima de \(maximum) ppm. Carreras sombreadas."
+        let base = "Zonas con una máxima de \(maximum) ppm."
         if let top = session.maxHeartRate, Int(top.rounded()) > maximum {
             return "\(base) Aquí llegaste a \(Format.bpm(top)): revisa tu máxima en Ajustes."
         }
@@ -165,6 +288,8 @@ private struct StepColumns<Name: View, Time: View, Pace: View, Heart: View>: Vie
 
 private struct StepRow: View {
     let step: StepResult
+    let color: Color
+    let isSelected: Bool
 
     private var subtitle: String {
         [step.roundLabel, step.isPartial ? "a medias" : "", step.distanceText]
@@ -182,9 +307,13 @@ private struct StepRow: View {
                 .font(Theme.semibold(23)).monospacedDigit()
                 .minimumScaleFactor(0.6)
                 .padding(.vertical, 9)
+                .padding(.leading, 11)
+                .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 4).padding(.vertical, 9) }
+                .background(isSelected ? color.opacity(0.22) : Color.clear)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func cell(_ value: String, _ detail: String?, alignment: HorizontalAlignment = .trailing) -> some View {
@@ -194,82 +323,5 @@ private struct StepRow: View {
                 Text(detail).font(.caption).foregroundStyle(Theme.muted).lineLimit(alignment == .leading ? 2 : 1)
             }
         }
-    }
-}
-
-private extension HeartZone {
-    var color: Color {
-        switch self {
-        case .z1: Color(hex: 0x9A9A9A)
-        case .z2: Color(hex: 0x4DA3FF)
-        case .z3: Color(hex: 0x3DDC84)
-        case .z4: Color(hex: 0xFF9500)
-        case .z5: Color(hex: 0xFF3B30)
-        }
-    }
-}
-
-/// Color, pulsaciones y tiempo de cada zona.
-private struct ZoneLegend: View {
-    let durations: [HeartZone: TimeInterval]
-    let maximum: Int
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            ForEach(HeartZone.allCases) { zone in
-                VStack(alignment: .leading, spacing: 1) {
-                    Rectangle().fill(zone.color).frame(height: 3).padding(.bottom, 3)
-                    Text(zone.name).font(.footnote.weight(.semibold))
-                    Text(Format.duration(durations[zone] ?? 0)).font(Theme.semibold(20)).monospacedDigit()
-                    Text(range(zone)).font(.caption2).foregroundStyle(Theme.muted)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func range(_ zone: HeartZone) -> String {
-        let from = Int(zone.lowerBound(maximum: maximum).rounded(.up))
-        guard let next = HeartZone(rawValue: zone.rawValue + 1) else { return "\(from) o más" }
-        let to = Int(next.lowerBound(maximum: maximum).rounded(.up)) - 1
-        return zone == .z1 ? "hasta \(to)" : "\(from)–\(to)"
-    }
-}
-
-/// Pulso durante la sesión, con el color de cada zona; los tramos sombreados son las carreras.
-private struct HeartChart: View {
-    let session: SessionResult
-    let maximum: Int
-
-    private var range: ClosedRange<Double> {
-        let values = session.heart.map(\.bpm)
-        return ((values.min() ?? 60) - 10)...((values.max() ?? 180) + 10)
-    }
-
-    private var runs: [StepResult] { session.steps.filter { $0.station.kind == .run } }
-
-    private func minute(_ date: Date) -> Double { date.timeIntervalSince(session.start) / 60 }
-
-    var body: some View {
-        Chart {
-            ForEach(runs) { step in
-                RectangleMark(xStart: .value("Inicio", minute(step.start)), xEnd: .value("Fin", minute(step.end)))
-                    .foregroundStyle(Theme.surface)
-            }
-            // Cada trozo es una serie aparte para que tenga su propio color.
-            ForEach(HeartZone.segments(session.heart, maximum: maximum)) { segment in
-                ForEach(segment.points, id: \.self) { sample in
-                    LineMark(x: .value("Minuto", minute(sample.date)), y: .value("ppm", sample.bpm),
-                             series: .value("Tramo", segment.id))
-                        .foregroundStyle(segment.zone.color)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                }
-            }
-        }
-        .chartYScale(domain: range)
-        .accessibilityLabel("Frecuencia cardíaca durante la sesión")
     }
 }

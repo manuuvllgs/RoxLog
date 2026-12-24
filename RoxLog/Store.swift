@@ -10,6 +10,7 @@ final class Store {
     }
 
     func start() {
+        addExampleOnce()
         Sync.shared.onActivated = { [weak self] in self?.push() }
         Sync.shared.onSession = { [weak self] in self?.receive($0) }
         Sync.shared.activate()
@@ -38,6 +39,19 @@ final class Store {
     func deleteSession(id: UUID) {
         sessions.removeAll { $0.id == id }
         JSONFile.save(sessions, to: "sesiones.json")
+    }
+
+    /// La primera vez que se abre la app, para que el historial no esté vacío. Si se borra, no vuelve.
+    private func addExampleOnce() {
+        let key = "ejemploAnadido"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        // Ayer a las 19:05.
+        let calendar = Calendar.current
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+        let start = calendar.date(bySettingHour: 19, minute: 5, second: 0, of: yesterday) ?? yesterday
+        guard let example = ExampleSession.make(start: start) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        receive(example)
     }
 
     private func receive(_ session: SessionResult) {
