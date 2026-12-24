@@ -25,7 +25,7 @@ struct WorkoutEditor: View {
                 }
                 Section {
                     TextField("Nombre", text: $workout.name)
-                    Toggle("Modo competición", isOn: $workout.continuous)
+                    Toggle("Modo competición", isOn: $workout.continuous).tint(Theme.toggle)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         if let note { Text(note).foregroundStyle(Theme.warning) }
@@ -57,6 +57,7 @@ struct WorkoutEditor: View {
                         store.save(workout)
                         dismiss()
                     }
+                    .prominent()
                     .disabled(workout.steps.isEmpty)
                 }
             }
@@ -98,7 +99,7 @@ private struct BlockFormatFields: View {
         switch block.format {
         case .rounds:
             Stepper("Rondas: \(block.rounds)", value: $block.rounds, in: 1...50)
-            Toggle("Time cap", isOn: Binding(get: { block.limitSeconds != nil }, set: { block.limitSeconds = $0 ? 1200 : nil }))
+            Toggle("Time cap", isOn: Binding(get: { block.limitSeconds != nil }, set: { block.limitSeconds = $0 ? 1200 : nil })).tint(Theme.toggle)
             if block.limitSeconds != nil { time("Límite", $block.limitSeconds, 1200, in: 30...7200) }
         case .amrap:
             time("Duración", $block.limitSeconds, 600, in: 30...7200)
@@ -107,7 +108,7 @@ private struct BlockFormatFields: View {
             Stepper("Intervalos: \(block.slotCount)", value: Binding(get: { block.slotCount },
                                                                      set: { block.limitSeconds = $0 * block.workLength }), in: 1...100)
             LabeledContent("Duración total", value: Format.duration(Double(block.slotCount * block.slotLength)))
-            if block.stations.count > 1 { Toggle("Todos los ejercicios en cada intervalo", isOn: $block.allInEachInterval) }
+            if block.stations.count > 1 { Toggle("Todos los ejercicios en cada intervalo", isOn: $block.allInEachInterval).tint(Theme.toggle) }
         case .intervals:
             time("Trabajo", $block.workSeconds, 20, in: 5...900)
             time("Descanso", $block.pauseSeconds, 10, in: 0...900)
@@ -174,6 +175,7 @@ struct StationEditor: View {
                 if station.kind == .lunges {
                     Toggle("Con saco, como en Hyrox", isOn: Binding(get: { station.official == .sandbagLunges },
                                                                     set: { station.setSandbag($0, division: division) }))
+                        .tint(Theme.toggle)
                 }
             }
             Section("Objetivo") {

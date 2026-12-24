@@ -46,7 +46,7 @@ struct WorkoutPreviewView: View {
                     isStarting = false
                 }
             }
-            .buttonStyle(CronoButtonStyle(color: Theme.accent))
+            .buttonStyle(CronoButtonStyle())
             .listRowBackground(Color.clear)
             .disabled(isStarting || workout.steps.isEmpty)
 

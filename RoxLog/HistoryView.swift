@@ -3,12 +3,15 @@ import SwiftUI
 
 struct HistoryView: View {
     @Environment(Store.self) private var store
+    @State private var path: [UUID] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
+                ScreenHeader(title: "Historial", detail: store.sessions.count == 1 ? "1 sesión" : "\(store.sessions.count) sesiones")
+                    .bareRow()
                 ForEach(store.sessions) { session in
-                    NavigationLink(value: session.id) {
+                    Button { path.append(session.id) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(session.workoutName).font(Theme.semibold(24))
                             Text(session.start.formatted(date: .abbreviated, time: .shortened))
@@ -16,13 +19,17 @@ struct HistoryView: View {
                             Text("\(Format.duration(session.duration)) · \(Format.bpm(session.averageHeartRate)) ppm de media")
                                 .font(.subheadline).foregroundStyle(Theme.muted)
                         }
+                        .card(showsBar: true)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
                 .onDelete { offsets in
                     for id in offsets.map({ store.sessions[$0].id }) { store.deleteSession(id: id) }
                 }
-                .listRowBackground(CardBackground(showsAccent: true))
+                .bareRow()
             }
+            .listStyle(.plain)
             .backdrop(.history)
             .overlay {
                 if store.sessions.isEmpty {
@@ -31,7 +38,8 @@ struct HistoryView: View {
                         .panel()
                 }
             }
-            .navigationTitle("Historial")
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: UUID.self) { id in
                 if let session = store.sessions.first(where: { $0.id == id }) { SessionDetailView(session: session) }
             }

@@ -27,7 +27,9 @@ struct Backdrop: View {
                                                     .init(color: .black.opacity(0.15), location: 0.87), .init(color: .clear, location: 1)],
                                            startPoint: .top, endPoint: .bottom) }
                 // Más oscuro arriba, donde van la hora y el título.
-                shade([(0, 0.62), (0.22, 0.15), (0.45, 0.25), (0.62, 0)])
+                shade([(0, 0.62), (0.22, 0.25), (0.45, 0.25), (0.62, 0)])
+                LinearGradient(colors: [Theme.background.opacity(0.8), Theme.background.opacity(0)],
+                               startPoint: .leading, endPoint: .trailing)
             }
         }
         .ignoresSafeArea()
@@ -53,22 +55,6 @@ struct ZigzagLine: Shape {
     }
 }
 
-/// Fondo de las filas: deja intuir la foto sin perder contraste.
-struct CardBackground: View {
-    var showsAccent = false
-
-    var body: some View {
-        LinearGradient(colors: [Color(hex: 0x262A2E).opacity(0.96), Color(hex: 0x181B1E).opacity(0.9)],
-                       startPoint: .leading, endPoint: .trailing)
-            .overlay(alignment: .leading) {
-                if showsAccent {
-                    LinearGradient(colors: [Theme.accent, Theme.accent.opacity(0.25)], startPoint: .top, endPoint: .bottom)
-                        .frame(width: 3)
-                }
-            }
-    }
-}
-
 extension View {
     func backdrop(_ place: BackdropPlace) -> some View {
         scrollContentBackground(.hidden).background { Backdrop(place: place) }
@@ -76,7 +62,7 @@ extension View {
 
     /// Panel para mensajes que van directamente sobre la foto.
     func panel() -> some View {
-        frame(maxWidth: 320, maxHeight: 230).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26))
+        frame(maxWidth: 320, maxHeight: 230).background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 }
 

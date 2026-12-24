@@ -260,7 +260,7 @@ private struct StationView: View {
             clock(Format.duration(elapsed.rounded(.down)), color: Theme.text)
         }
         caption(workingCaption(engine, now: now))
-        action("Hecho", color: Theme.accent) { manager.markDone() }
+        action("Hecho") { manager.markDone() }
     }
 
     private func workingCaption(_ engine: SessionEngine, now: Date) -> String {
@@ -292,7 +292,7 @@ private struct StationView: View {
             .filter { !$0.isEmpty }.joined(separator: " · "))
 
         if engine.canStartEarly {
-            action(engine.autoStart == nil ? "Empezar" : "Empezar ya", color: Theme.rest) { manager.startNext() }
+            action(engine.autoStart == nil ? "Empezar" : "Empezar ya", isOutlined: true) { manager.startNext() }
         } else {
             Text("Empieza solo")
                 .font(Theme.bold(21))
@@ -328,24 +328,25 @@ private struct StationView: View {
             .frame(maxWidth: .infinity)
     }
 
-    private func action(_ title: String, color: Color, perform: @escaping () -> Void) -> some View {
+    private func action(_ title: String, isOutlined: Bool = false, perform: @escaping () -> Void) -> some View {
         Button(title, action: perform)
-            .buttonStyle(CronoButtonStyle(color: color))
+            .buttonStyle(CronoButtonStyle(isOutlined: isOutlined))
             .handGestureShortcut(.primaryAction, isEnabled: doubleTap)
     }
 }
 
-/// Botón grande a todo el ancho.
+/// Botón grande a todo el ancho: relleno para Hecho, solo con borde para Empezar tras una estación.
 struct CronoButtonStyle: ButtonStyle {
-    let color: Color
+    var isOutlined = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.bold(21))
-            .foregroundStyle(Theme.onAccent)
+            .foregroundStyle(isOutlined ? Theme.accent : Theme.onAccent)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
-            .background(color, in: RoundedRectangle(cornerRadius: Theme.watchButtonRadius))
+            .background(isOutlined ? Color.clear : Theme.accent, in: RoundedRectangle(cornerRadius: Theme.watchButtonRadius))
+            .overlay { RoundedRectangle(cornerRadius: Theme.watchButtonRadius).inset(by: 1).stroke(Theme.accent, lineWidth: 2) }
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
@@ -372,7 +373,7 @@ private struct ControlsView: View {
                 Label("Terminar", systemImage: "stop.fill")
             }
 
-            Toggle("Doble toque de dedos", isOn: $doubleTap)
+            Toggle("Doble toque de dedos", isOn: $doubleTap).tint(Theme.toggle)
 
             Text("Corona y botón lateral a la vez: Hecho o Empezar.")
                 .font(.caption2).foregroundStyle(Theme.muted)

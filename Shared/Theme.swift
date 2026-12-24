@@ -3,23 +3,29 @@ import SwiftUI
 import CoreText
 #endif
 
-/// Estilo "Crono". Para personalizar la app, cambia los valores de aquí.
+/// Estilo "Crono" en blanco y negro. Para personalizar la app, cambia los valores de aquí.
 enum Theme {
     // Colores
-    static let accent = Color(hex: 0xE6FF3A)
-    static let rest = Color(hex: 0x8FB4FF)
-    static let onAccent = Color(hex: 0x0B0B0B)
-    static let background = Color(hex: 0x0B0C0D)
-    static let surface = Color(hex: 0x1D2023)
-    static let line = Color(hex: 0x2B2F33)
-    static let muted = Color(hex: 0xB4B7BA)
-    static let text = Color(hex: 0xF4F4F2)
-    static let warning = Color(hex: 0xFFB454)
+    static let accent = Color(hex: 0xFFFFFF)
+    /// Descanso y transición: gris, para distinguirlos del trabajo.
+    static let rest = Color(hex: 0xA6A6A6)
+    static let onAccent = Color(hex: 0x141414)
+    static let background = Color(hex: 0x101010)
+    static let surface = Color(hex: 0x1A1A1A)
+    static let line = Color(hex: 0x3C3C3C)
+    static let muted = Color(hex: 0xC4C4C4)
+    static let text = Color(hex: 0xEEEEEE)
+    static let warning = Color(hex: 0xFFFFFF)
+    /// Interruptores encendidos: en blanco no se vería el botón, que también es blanco.
+    static let toggle = Color(hex: 0x7A7A7A)
+
+    /// Esquinas de tarjetas y botones del iPhone.
+    static let cornerRadius: CGFloat = 4
 
     // Reloj
     /// Tamaño máximo del cronómetro; se reduce solo si el tiempo tiene más cifras.
     static let watchDigits: CGFloat = 97
-    static let watchButtonRadius: CGFloat = 24
+    static let watchButtonRadius: CGFloat = 8
 
     // Letra
     static func bold(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {

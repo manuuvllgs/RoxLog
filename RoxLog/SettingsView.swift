@@ -12,41 +12,56 @@ struct SettingsView: View {
     @Environment(Store.self) private var store
 
     var body: some View {
-        @Bindable var store = store
         NavigationStack {
-            Form {
-                Section {
-                    Picker("Sexo", selection: $store.settings.sex) {
-                        Text("Sin elegir").tag(Division.Sex?.none)
-                        Text("Hombre").tag(Division.Sex?.some(.men))
-                        Text("Mujer").tag(Division.Sex?.some(.women))
-                    }
-                    Picker("Categoría", selection: $store.settings.level) {
-                        Text("Open").tag(Division.Level.open)
-                        Text("Pro").tag(Division.Level.pro)
-                    }
-                } header: {
-                    Text("Tu categoría")
-                } footer: {
-                    Text("En los entrenos nuevos, las pruebas de Hyrox que no lleven peso escrito tendrán el oficial. Los demás ejercicios se quedan sin peso.")
-                }
-                .listRowBackground(CardBackground())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ScreenHeader(title: "Ajustes", detail: "Tu categoría")
 
-                if let division = store.settings.division {
-                    Section {
-                        ForEach(OfficialStation.allCases) { station in
-                            LabeledContent(station.name, value: station.text(division))
-                        }
-                    } header: {
-                        Text("Pesos por defecto")
-                    } footer: {
-                        Text("En los trineos, el peso incluye el propio trineo.")
+                    ChoiceButtons(title: "Sexo", options: [("Hombre", Division.Sex.men), ("Mujer", .women)],
+                                  selection: store.settings.sex) { sex in
+                        // Tocar el elegido lo quita.
+                        store.settings.sex = store.settings.sex == sex ? nil : sex
                     }
-                    .listRowBackground(CardBackground())
+                    ChoiceButtons(title: "Categoría", options: [("Open", Division.Level.open), ("Pro", .pro)],
+                                  selection: store.settings.level) { store.settings.level = $0 }
+
+                    if let division = store.settings.division {
+                        weights(division)
+                        note("En los entrenos nuevos, las pruebas de Hyrox sin peso escrito tendrán estos. El resto de ejercicios se queda sin peso. En los trineos, el peso incluye el propio trineo.")
+                    } else {
+                        note("Elige hombre o mujer para que las pruebas de Hyrox salgan con su peso oficial.")
+                    }
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
             .backdrop(.settings)
-            .navigationTitle("Ajustes")
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    private func weights(_ division: Division) -> some View {
+        VStack(spacing: 0) {
+            ForEach(OfficialStation.allCases) { station in
+                if station != OfficialStation.allCases.first {
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                }
+                HStack {
+                    Text(station.name)
+                    Spacer()
+                    Text(station.text(division)).monospacedDigit().foregroundStyle(Theme.accent)
+                }
+                .font(Theme.semibold(22))
+                .padding(.vertical, 9)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .foregroundStyle(Theme.text)
+        .card(showsBar: true)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(Theme.muted).card()
     }
 }

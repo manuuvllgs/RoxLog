@@ -23,16 +23,20 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             List {
+                ScreenHeader(title: "Entrenos", detail: store.workouts.count == 1 ? "1 guardado" : "\(store.workouts.count) guardados")
+                    .bareRow()
                 ForEach(store.workouts) { workout in
                     Button { draft = Draft(workout: workout) } label: { WorkoutRow(workout: workout) }
                         .buttonStyle(.plain)
                 }
                 .onDelete { store.deleteWorkouts(at: $0) }
-                .listRowBackground(CardBackground(showsAccent: true))
+                .bareRow()
             }
+            .listStyle(.plain)
             .backdrop(.workouts)
             .overlay { emptyOrReading }
-            .navigationTitle("Entrenos")
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { addMenu.disabled(isReading) }
             }
@@ -119,7 +123,7 @@ private struct WorkoutRow: View {
             Text(workout.blocks.map(describe).joined(separator: "\n"))
                 .font(.subheadline).foregroundStyle(Theme.muted).lineLimit(3)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(showsBar: true)
         .contentShape(Rectangle())
     }
 
@@ -160,6 +164,7 @@ struct PasteTextView: View {
                             onParsed(workout)
                         }
                     }
+                    .prominent()
                     .disabled(parsed.blocks.isEmpty)
                 }
             }
